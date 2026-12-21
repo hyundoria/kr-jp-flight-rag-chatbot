@@ -1,0 +1,77 @@
+{
+  "n": 30,
+  "retrieval_hit_rate": 0.9333,
+  "e2e_pass_rate": 0.9,
+  "cite_rate": 1.0,
+  "hallucination_rate": 0.0,
+  "arith_warn_rate": 0.0,
+  "avg_ret_ms": 946.7,
+  "avg_gen_s": 13.66,
+  "by_category": {
+    "월평균": {
+      "n": 4,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "예매시점": {
+      "n": 4,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "특정날짜": {
+      "n": 2,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "계산기": {
+      "n": 2,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "예산추천": {
+      "n": 2,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "월간비교": {
+      "n": 2,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "인원비교": {
+      "n": 2,
+      "ret_hit": 0.0,
+      "e2e_pass": 0.0
+    },
+    "시간대조건": {
+      "n": 4,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "요일": {
+      "n": 1,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "출발지비교": {
+      "n": 1,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "플랫폼비교": {
+      "n": 1,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "60일추이": {
+      "n": 1,
+      "ret_hit": 1.0,
+      "e2e_pass": 1.0
+    },
+    "답없음": {
+      "n": 4,
+      "ret_hit": 1.0,
+      "e2e_pass": 0.75
+    }
+  }
+}

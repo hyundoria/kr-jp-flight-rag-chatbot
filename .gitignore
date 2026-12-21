@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.db
+*.db-journal
+*.db-wal
+*.faiss
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.log
+.DS_Store
+.venv*/
+venv/
+live_cache.json
+outputs/
