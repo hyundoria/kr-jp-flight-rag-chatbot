@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -90,6 +91,71 @@ def fetch_compare(origin, dest):
     return requests.get(f"{API}/compare", params={"origin": origin, "dest": dest}, timeout=20).json()
 
 
+_USER_SOURCE_LABELS = {
+    "live_tool": "실시간 항공권 조회",
+    "exact_date": "특정 날짜 시세·실시간 조회",
+    "overview": "네이버 1년 달력 요약",
+    "windows_week": "1주 단위 평균 시세",
+    "windows_long": "월별 평균 시세",
+    "trend": "지난 60일 가격 변동 이력",
+    "lead": "예매 시점별 가격 분석",
+    "compare": "인천·청주 출발지 비교",
+    "source_compare": "네이버·스카이스캐너 비교",
+    "triplen": "여행 기간별 비교",
+    "live_flights": "실시간 항공편 목록",
+    "group_price": "인원별 분할 예매 비교",
+    "group_split": "인원별 분할 예매 비교",
+    "tool_calc": "DB 조건 추천·계산 결과",
+    "month_compare": "월간 평균 가격 비교",
+    "routes": "수집 노선 목록",
+}
+
+
+def _friendly_source_label(src: dict) -> str:
+    tp = src.get("type", "")
+    title = src.get("title", "") or ""
+    base = _USER_SOURCE_LABELS.get(tp, TYPE_KO.get(tp, tp or "항공권 수집 자료"))
+    if tp == "live_tool":
+        if "스카이스캐너" in title:
+            base = "실시간 스카이스캐너 조회"
+        elif "네이버" in title:
+            base = "실시간 네이버 조회"
+    m_date = re.search(r"수집일\s*20\d{2}-(\d{2})-(\d{2})", title)
+    if m_date:
+        return f"{base}({int(m_date.group(1))}/{int(m_date.group(2))} 기준)"
+    return base
+
+
+def format_citations_for_user(text: str, sources: list[dict]) -> str:
+    """모델 내부 검증 태그 '[자료 n]'을 사용자가 직관적으로 이해할 수 있는 실제 출처명으로 치환한다."""
+    if not text or not sources:
+        return text
+
+    def _repl_range(m: re.Match) -> str:
+        a, b = int(m.group(1)), int(m.group(2))
+        labels = []
+        for idx in range(a, b + 1):
+            if 1 <= idx <= len(sources):
+                lb = _friendly_source_label(sources[idx - 1])
+                if lb not in labels:
+                    labels.append(lb)
+        return " · ".join(labels) if labels else m.group(0)
+
+    def _repl_single(m: re.Match) -> str:
+        nums = [int(x) for x in re.findall(r"\d+", m.group(1))]
+        labels = []
+        for idx in nums:
+            if 1 <= idx <= len(sources):
+                lb = _friendly_source_label(sources[idx - 1])
+                if lb not in labels:
+                    labels.append(lb)
+        return " · ".join(labels) if labels else m.group(0)
+
+    out = re.sub(r"\[자료\s*(\d+)\s*[~-]\s*(\d+)\]", _repl_range, text)
+    out = re.sub(r"\[자료\s*([\d,\s]+)\]", _repl_single, out)
+    return out
+
+
 def stream_answer(question: str, box, history: list[dict] | None = None):
     meta, text, done = {}, "", {}
     payload = {"question": question, "history": history or []}
@@ -101,14 +167,15 @@ def stream_answer(question: str, box, history: list[dict] | None = None):
             ev = json.loads(line)
             if "meta" in ev:
                 meta = ev["meta"]
-                box.markdown("_근거 자료를 검색했습니다. Qwen-4B LoRA 모델이 답변을 생성 중입니다…_")
+                box.markdown("_근거 자료를 검색했습니다. Qwen3.5-2B LoRA 모델이 답변을 생성 중입니다…_")
             elif "token" in ev:
                 text += ev["token"]
-                box.markdown(text + "▌")
+                box.markdown(format_citations_for_user(text, meta.get("sources", [])) + "▌")
             elif "done" in ev:
                 done = ev["done"]
-    box.markdown(text)
-    return meta, text, done
+    display_text = format_citations_for_user(text, meta.get("sources", []))
+    box.markdown(display_text)
+    return meta, display_text, done
 
 
 def render_extras(meta: dict, done: dict):
@@ -172,7 +239,7 @@ def render_extras(meta: dict, done: dict):
     if srcs:
         with st.expander(f"🔎 근거 자료 {len(srcs)}개 · 질문 해석 {meta.get('query')}"):
             for i, s in enumerate(srcs, 1):
-                st.markdown(f"**[자료 {i}] {TYPE_KO.get(s['type'], s['type'])}** · 유사도 `{s['score']}`")
+                st.markdown(f"**{i}. {_friendly_source_label(s)}** · 유사도 `{s['score']}`")
                 st.code(s["text"], language=None)
     if done.get("seconds"):
         st.caption(f"⏱ 응답 시간 {done['seconds']}초")
