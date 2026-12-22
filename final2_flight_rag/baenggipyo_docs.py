@@ -730,8 +730,9 @@ def live_flights_docs(
             ret_t = str(row.in_dep_at or "")[-5:]
             ret_s = f" / 귀국 {row.in_airlines or ''} {row.in_flights or ''} {ret_t}"
         dep_str = str(row.departure_date)[:10]
+        leg_label = "오는편" if (row.trip_type == "OW" and row.direction == "in") else "가는편"
         by_dep.setdefault(dep_str, []).append(
-            f"- {kko} [{src_ko}]: {won(price)}{card_s}{seller_s} · 가는편 {flight_s} {dep_t}{ret_s}"
+            f"- {kko} [{src_ko}]: {won(price)}{card_s}{seller_s} · {leg_label} {flight_s} {dep_t}{ret_s}"
         )
         entries.append(
             {
