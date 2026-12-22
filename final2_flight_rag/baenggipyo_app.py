@@ -167,7 +167,7 @@ def stream_answer(question: str, box, history: list[dict] | None = None):
             ev = json.loads(line)
             if "meta" in ev:
                 meta = ev["meta"]
-                box.markdown("_근거 자료를 검색했습니다. Qwen3.5-2B LoRA 모델이 답변을 생성 중입니다…_")
+                box.markdown("_근거 자료를 검색했습니다. Qwen3.5-0.8B LoRA 모델이 답변을 생성 중입니다…_")
             elif "token" in ev:
                 text += ev["token"]
                 box.markdown(format_citations_for_user(text, meta.get("sources", [])) + "▌")

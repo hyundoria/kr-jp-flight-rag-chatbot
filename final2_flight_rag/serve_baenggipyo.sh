@@ -16,10 +16,10 @@ if [ "${1:-}" = "stop" ]; then
   exit 0
 fi
 
-export FINAL2_DB=${FINAL2_DB:-data/baenggipyo/baenggipyo.db}
-export FINAL2_DOCS=${FINAL2_DOCS:-outputs/final2_baenggipyo}
-export FINAL2_LLM=${FINAL2_LLM:-Qwen/Qwen3.5-2B}
-export FINAL2_ADAPTER=${FINAL2_ADAPTER:-outputs/final2_baenggipyo/q35_2b_v3_resplit/lora}
+export FINAL2_DB=${FINAL2_DB:-outputs/demo_5cities/demo_5cities.db}
+export FINAL2_DOCS=${FINAL2_DOCS:-outputs/demo_5cities}
+export FINAL2_LLM=${FINAL2_LLM:-Qwen/Qwen3.5-0.8B}
+export FINAL2_ADAPTER=${FINAL2_ADAPTER:-outputs/final2_baenggipyo/q35_0p8b_v3_resplit/lora}
 export BAENGGIPYO_WORKER_URL=${BAENGGIPYO_WORKER_URL:-http://127.0.0.1:8765}
 export HF_HUB_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
