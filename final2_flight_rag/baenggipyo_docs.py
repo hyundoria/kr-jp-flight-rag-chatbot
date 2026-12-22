@@ -881,13 +881,12 @@ def static_docs(tables: dict[str, pd.DataFrame], obs: pd.Timestamp) -> list[dict
 def build(tables: dict[str, pd.DataFrame]) -> tuple[list[dict], list[dict]]:
     cal, hist, searches, itins = tables["cal"], tables["hist"], tables["searches"], tables["itins"]
     obs = cal.observed_date.max()
-    # 출처별 최신 유효 수집일 각각 사용 (한쪽 출처가 당일 타임아웃/차단되어도 다른 출처 최신 데이터를 보존)
-    cal_parts = []
-    for src in cal.source.unique():
-        sub = cal[cal.source == src]
-        src_obs = sub.observed_date.max()
-        cal_parts.append(sub[sub.observed_date == src_obs])
-    cal_snap = pd.concat(cal_parts, ignore_index=True) if cal_parts else cal.iloc[0:0]
+    # (출처, 노선, 종류)별 최신 유효 수집일 각각 사용 (5개 주요 도시만 집중 수집해도 나머지 31개 소도시 기존 최신 문서를 보존)
+    if len(cal):
+        latest_obs_per_key = cal.groupby(["source", "origin", "dest", "kind"])["observed_date"].transform("max")
+        cal_snap = cal[cal["observed_date"] == latest_obs_per_key].copy()
+    else:
+        cal_snap = cal.iloc[0:0]
     naver_snap = cal_snap[cal_snap.source == "naver"]
     naver_obs = naver_snap.observed_date.max() if len(naver_snap) else obs
 
