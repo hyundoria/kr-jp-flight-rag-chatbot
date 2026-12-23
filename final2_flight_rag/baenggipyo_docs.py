@@ -62,7 +62,10 @@ def load_tables(db: Path) -> dict[str, pd.DataFrame]:
                fi.in_dep_at, fi.in_arr_at, fi.in_airlines, fi.in_flights
         FROM flight_itineraries fi
         JOIN flight_searches fs ON fs.id = fi.search_id
-        WHERE fs.status = 'ok' AND fi.rank <= 3
+        WHERE fs.status = 'ok' AND (
+            fi.rank <= 3
+            OR (substr(fi.out_dep_at, 12, 5) < '12:00' AND substr(fi.in_dep_at, 12, 5) >= '18:00')
+        )
         """,
         conn,
     )

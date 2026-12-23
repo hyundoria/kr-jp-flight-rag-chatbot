@@ -1478,8 +1478,33 @@ def _store_search_result(
         )
         search_id = cur.lastrowid
 
+        # 전체 최저가 상위 10개 + (왕복인 경우) 한국 오전(<12:00) 출국 & 일본 18:00 이후 귀국 최저가 상위 3개 추가 보존
+        selected_itins = list(itins[:10])
+        if job.get("trip_type") == "RT" and len(itins) > 10:
+            seen_ids = {getattr(x, "id", None) or id(x) for x in selected_itins}
+            golden: list[Any] = []
+            for it in itins:
+                out_c = _extract_journey_cols(it.journeys, 0)
+                in_c = _extract_journey_cols(it.journeys, 1)
+                out_dep = str(out_c[2] or "")
+                in_dep = str(in_c[2] or "")
+                if (
+                    len(out_dep) >= 16
+                    and len(in_dep) >= 16
+                    and out_dep[11:16] < "12:00"
+                    and in_dep[11:16] >= "18:00"
+                    and it.total_price_krw is not None
+                ):
+                    golden.append(it)
+            golden.sort(key=lambda x: x.total_price_krw)
+            for git in golden[:3]:
+                gid = getattr(git, "id", None) or id(git)
+                if gid not in seen_ids:
+                    selected_itins.append(git)
+                    seen_ids.add(gid)
+
         itin_rows = []
-        for rank, it in enumerate(itins, 1):
+        for rank, it in enumerate(selected_itins, 1):
             out_cols = _extract_journey_cols(it.journeys, 0)
             in_cols = _extract_journey_cols(it.journeys, 1)
             bag = None if it.baggage_included is None else int(bool(it.baggage_included))
@@ -1538,12 +1563,13 @@ def collect_naver_search_job(
     a_suffix = "" if adults == 1 else f"_a{adults}"
     t0 = time.monotonic()
     try:
+        fetch_limit = max(limit, 50) if job["trip_type"] == "RT" else limit
         nc = pool.get_naver()
         res = naver_search_flights(
             nc,
             legs,
             conditions=NaverFlightConditions(adults=adults, direct=True, card_benefit=True),
-            limit=limit,
+            limit=fetch_limit,
         )
         secs = time.monotonic() - t0
         raw_rel = save_raw(
@@ -1657,12 +1683,13 @@ def collect_skyscanner_search_job(
     a_suffix = "" if adults == 1 else f"_a{adults}"
     t0 = time.monotonic()
     try:
+        fetch_limit = max(limit, 50) if job["trip_type"] == "RT" else limit
         sc = pool.get_skyscanner()
         res = skyscanner_search_flights(
             sc,
             legs,
             conditions=SkyscannerFlightConditions(adults=adults, direct=True),
-            limit=limit,
+            limit=fetch_limit,
         )
         secs = time.monotonic() - t0
         raw_rel = save_raw(
@@ -2127,6 +2154,7 @@ def run_once(
     extra_dates: list[str] | None = None,
     all_search_routes: bool = False,
     limit_routes: int | None = None,
+    dests: set[str] | None = None,
     adults_list: list[int] | None = None,
     search_dedup_days: int = 0,
     daily_sky_search_cap: int = 240,
@@ -2167,6 +2195,8 @@ def run_once(
             return summary
 
         routes = active_routes(conn, observed_dt)
+        if dests:
+            routes = [r for r in routes if r[1] in dests]
         if smoke:
             smoke_targets = [("ICN", "NRT"), ("CJJ", "FUK")]
             routes = [r for r in smoke_targets if r in routes] or smoke_targets
@@ -2391,6 +2421,7 @@ def main() -> None:
     ap.add_argument("--extra-dates", default="2027-02-10", help="고정 추적 출발일 목록 (쉼표 구분)")
     ap.add_argument("--all-search-routes", action="store_true", help="2단계 실시간 검색을 전체 일본 노선으로 확장")
     ap.add_argument("--limit-routes", type=int, help="앞의 n개 노선만 수집")
+    ap.add_argument("--dests", help="특정 목적지 공항 코드만 수집 (쉼표 구분, 예: FUK,KIX,NRT,HND,CTS,NGO)")
     ap.add_argument("--adults", default="1", help="2단계 실시간 검색 성인 인원 목록 (예: 1,2,3,4)")
     ap.add_argument("--search-dedup-days", type=int, default=0, help="최근 N일 내 이미 수집된 (노선,종류,인원) 조합 건너뛰기 (다일 분할 누적용)")
     ap.add_argument("--daily-sky-search-cap", type=int, default=240, help="하루 스카이스캐너 실시간 검색 최대 횟수")
@@ -2422,6 +2453,7 @@ def main() -> None:
     extra_dates = [x.strip() for x in args.extra_dates.split(",") if x.strip()]
     adults_list = [int(x) for x in args.adults.split(",") if x.strip()]
     sources = {x.strip() for x in args.sources.split(",") if x.strip()}
+    dests = {x.strip().upper() for x in args.dests.split(",") if x.strip()} if args.dests else None
 
     run_kwargs = dict(
         data_dir=args.data_dir,
@@ -2437,6 +2469,7 @@ def main() -> None:
         extra_dates=extra_dates,
         all_search_routes=args.all_search_routes,
         limit_routes=args.limit_routes,
+        dests=dests,
         adults_list=adults_list,
         search_dedup_days=args.search_dedup_days,
         daily_sky_search_cap=args.daily_sky_search_cap,
